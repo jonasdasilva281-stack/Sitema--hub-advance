@@ -13,6 +13,8 @@ function horaLisboa() {
   return +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', hour: '2-digit', hour12: false }).format(new Date());
 }
 const AREAS = { mentorias: 'Mentorias', solutions: 'Solutions' };
+const LAB_HAB = ['Publicar 3 posts (12h00, 15h00 e 18h00)', 'Pelo menos 4 stories (primeiro às 08h00, último às 21h00)', '60 abordagens de prospeção', 'Atualizar o pipeline ao fim do dia'];
+const LAB_ROTINA = ['08h00 primeiro story', '09h00 abrir a empresa', '10h00 entrega até às 17h00', '12h00 reel', '15h00 post', '17h00 fecho do dia', '18h00 post', '21h00 último story', 'Dia todo: 60 abordagens'];
 const FIM = ['fechado', 'perdido', 'standby'];
 
 const dia = (iso) => String(iso || '').slice(0, 10);
@@ -64,6 +66,14 @@ function construir(DB, tipo, hoje) {
     if (a.pagPend.length) fazer.push('*Pagamentos por receber (' + a.pagPend.length + ')*\n' + lin(a.pagPend, (p) => (p.cliente || '—') + ' ' + eur(p.valor)));
     if (a.abord < a.metaDia) fazer.push('*Prospeção:* ' + a.abord + '/' + a.metaDia + ' abordagens' + (tipo === 'manha' ? '' : ' hoje'));
     if (tipo === 'manha' && a.camps.length) fazer.push('*Campanhas ativas:* ' + a.camps.map((c) => c.nome).join(', '));
+    if (area === 'mentorias') {
+      const m = DB.metas || {};
+      const hab = (m.habitos || []).filter((h) => LAB_HAB.includes(h));
+      const feitosHoje = (m.feitos || {})[hoje] || [];
+      const porFazer = hab.filter((h) => !feitosHoje.includes((m.habitos || []).indexOf(h)));
+      if (tipo === 'manha') fazer.push('*Rotina do Lab*\n' + LAB_ROTINA.map((r) => '• ' + r).join('\n'));
+      else if (porFazer.length) fazer.push('*Rotina do Lab por fazer*\n' + porFazer.map((h) => '• ' + h).join('\n'));
+    }
 
     const feito = [];
     if (a.reuFeitas.length) feito.push('Reuniões realizadas: ' + a.reuFeitas.length);
