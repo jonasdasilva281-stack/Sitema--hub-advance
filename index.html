@@ -6973,6 +6973,7 @@ window.haMetas=(function(){
     if(m.cVenda==null) m.cVenda=20; // % conversas que viram venda
     if(!m.habitos) m.habitos=['Publicar conteúdo no Instagram','Stories com chamada para ação','Responder a todas as DMs'];
     if(!m.feitos) m.feitos={};
+    if(!m.lab27){ m.lab27=1; ['Publicar 3 posts (12h00, 15h00 e 18h00)','Pelo menos 4 stories (primeiro às 08h00, último às 21h00)','60 abordagens de prospeção','Atualizar o pipeline ao fim do dia'].forEach(function(h){ if(m.habitos.indexOf(h)<0) m.habitos.push(h); }); }
     return m;
   }
   function pend(h){return Math.max(0,h);}
@@ -8306,7 +8307,9 @@ window.haHome=(function(){
 <script>
 window.haFM=(function(){
   var per={'p-funil':'mes','p-funilsol':'mes'};
-  var ROT=[['09h00','Números de ontem e metas de hoje'],['09h30','WhatsApp: follow-ups e leads novas'],['11h00','Instagram: comentários, DMs e 20 perfis'],['14h30','Conteúdo: stories do dia'],['16h00','WhatsApp 2.ª ronda e acompanhamento (pós-venda)'],['16h30','Fecho do dia: registar tudo aqui']];
+  var ROT_LAB=[['08h00','Primeiro story do dia (pelo menos 4 stories durante o dia)'],['09h00','Abrir a empresa: números de ontem, painel do funil e metas de hoje'],['10h00','Entrega, até às 17h00: mentorias, aulas e pós-compra (dias 1, 3 e 5)'],['12h00','Reel do dia (atrair pessoas novas)'],['15h00','Post do dia: carrossel ou imagem no feed'],['17h00','Fecho do dia: atualizar o pipeline e registar tudo aqui'],['18h00','Post do dia: reel ou carrossel'],['21h00','Último story do dia'],['Dia todo','Prospeção: 60 abordagens, DMs e WhatsApp em blocos curtos; qualificar, nutrir e só depois vender']];
+  var SEM_LAB='Esta semana: segunda 09h00 painel da Máquina de Vendas do Instagram · terça 1 hora para a Comunidade · quarta 21h00 aula ao vivo da Comunidade (2 por mês) · sexta 11h00 financeiro da mentoria · dias de mentoria: 30 min de preparação antes';
+  var ROT_SOL=[['09h00','Números de ontem e metas de hoje'],['09h30','WhatsApp: follow-ups e leads novas'],['11h00','Instagram: comentários, DMs e 20 perfis'],['14h30','Conteúdo: stories do dia'],['16h00','WhatsApp 2.ª ronda e acompanhamento (pós-venda)'],['16h30','Fecho do dia: registar tudo aqui']];
   function addD(d,n){ var x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return isoLocal(x); }
   function dias(a,b){ return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000); }
   function eur(n){ return Math.round(n).toLocaleString('pt-PT')+' €'; }
@@ -8351,7 +8354,7 @@ window.haFM=(function(){
     var ev='';
     if(!sol&&dt){ var dd=dias(hoje,dt); ev='<div class="hm-c" style="margin-bottom:12px"><div class="hm-ch"><div><h3>Evento em venda</h3><div style="font-size:11.5px;color:var(--g4)">Objetivo '+obj+' inscrições. Abaixo do mínimo a poucos dias do evento = decidir se avança.</div></div></div><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b>'+esc(tema||'Workshop')+'</b><div style="font-size:11.5px;color:var(--g4)">'+fmtDate(dt)+(dd>=0?' · faltam '+dd+' dias':' · já passou')+'</div></div><div style="text-align:right"><b style="font-size:20px">'+insc.length+'</b> <span style="font-size:11.5px;color:var(--g4)">inscritas · '+pagas+' pagas</span><div><span class="tag '+(insc.length>=obj?'tg':'ty')+'" style="font-size:10px">'+(insc.length>=obj?'Objetivo atingido':'Abaixo do objetivo')+'</span></div></div></div></div>'; }
     // rotina
-    var rt='<div class="hm-c" style="margin-bottom:12px"><div class="hm-ch"><div><h3>Rotina do dia</h3><div style="font-size:11.5px;color:var(--g4)">Primeiro vender, depois tudo o resto. Horas de Lisboa.</div></div></div>'+ROT.map(function(r){ return '<div class="hm-r"><div class="m" style="min-width:56px">'+r[0]+'</div><div class="n"><b style="white-space:normal">'+r[1]+'</b></div></div>'; }).join('')+'</div>';
+    var rt='<div class="hm-c" style="margin-bottom:12px"><div class="hm-ch"><div><h3>Rotina do dia</h3><div style="font-size:11.5px;color:var(--g4)">Primeiro vender, depois tudo o resto. Horas de Lisboa.</div></div></div>'+(sol?ROT_SOL:ROT_LAB).map(function(r){ return '<div class="hm-r"><div class="m" style="min-width:56px">'+r[0]+'</div><div class="n"><b style="white-space:normal">'+r[1]+'</b></div></div>'; }).join('')+(sol?'':'<div style="font-size:11.5px;color:var(--g4);margin-top:10px;line-height:1.6">'+SEM_LAB+'</div>')+'</div>';
     var a=document.createElement('div'); a.id='fm-top-'+id; a.innerHTML=topo; P.insertBefore(a.firstChild,P.firstChild);
     var mid=document.createElement('div'); mid.id='fm-mid-'+id; mid.innerHTML=funil+pH+ev+rt;
     var C=P.querySelector('.fn-wrap')||P, cards=[].slice.call(C.children).filter(function(c){return /Metas de hoje/.test((c.textContent||'').slice(0,120));});
