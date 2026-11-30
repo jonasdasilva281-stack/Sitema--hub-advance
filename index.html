@@ -7003,6 +7003,38 @@ window.haMetas=(function(){
     return DB.leads.filter(function(l){return l.etapa==='perdido'&&l.recup&&l.recup.estado==='ativa'&&l.recup.passo<4&&
       (function(){var d=new Date((l.recup.ultimo||l.recup.desde)+'T12:00:00');d.setDate(d.getDate()+[0,3,7,14][l.recup.passo]);return d.toISOString().slice(0,10)<=h;})();}).length;
   }
+  function isSol(){ return typeof HA_AREA!=='undefined'&&HA_AREA==='solutions'; }
+  var LABH=['Publicar 3 posts (12h00, 15h00 e 18h00)','Pelo menos 4 stories (primeiro às 08h00, último às 21h00)','60 abordagens de prospeção','Atualizar o pipeline ao fim do dia'];
+  function semanaLab(hoje){
+    if(isSol()) return [];
+    var w=new Date(hoje+'T12:00:00').getDay(), L=[];
+    if(w===1) L.push({k:hoje+'|painel',t:'Painel da Máquina de Vendas do Instagram',s:'Segunda, 09h00 · comparar com a semana anterior'});
+    if(w===2) L.push({k:hoje+'|comunidade',t:'1 hora para trabalhar a Comunidade',s:'Terça · semanal'});
+    if(w===3) L.push({k:hoje+'|aula',t:'Aula ao vivo da Comunidade',s:'Quarta, 21h00 · 2 por mês'});
+    if(w===5) L.push({k:hoje+'|financeiro',t:'Financeiro da mentoria',s:'Sexta, 11h00 · mensalidades da Comunidade, produtos digitais e faturação contra o objetivo'});
+    return L;
+  }
+  var DEZ=[['Lista CAPTAR e conteúdo em lote prontos',''],['Página do workshop e pagamento Stripe prontos',''],['Campanha pronta','até 13 dez'],['Abrir a pré-venda a 17 €','14 dez'],['Pausa no Natal','a pré-venda segue até 10 jan'],['Workshop de captação, 10h00 às 13h00','11 jan 2027']];
+  function itensMes(mes){
+    var mm=mes.slice(5,7);
+    if(mm==='03'||mm==='09'||mm==='12') return ['Imersão Impacto: campanha pronta 30 dias antes','Imersão Impacto: preparar o dia e a venda da mentoria','Mentoria vendida no dia: pós-compra nos dias 1, 3 e 5'];
+    return ['Campanha do próximo workshop pronta (30 dias antes)','Workshop do mês: tema, data e página prontos','Pitch da Comunidade no fim; Mentoria só a quem escrever MENTORIA','Pós-compra dos participantes: dias 1, 3 e 5'];
+  }
+  function cartao(titulo,sub,itens,ks){
+    var m=M(); m.xfeitos=m.xfeitos||{};
+    return '<div class="mt-card" style="margin-top:16px"><h3>'+esc(titulo)+'</h3><div class="mt-sub" style="margin:-6px 0 10px">'+esc(sub)+'</div><div class="mt-todo">'+itens.map(function(t,i){
+      var ok=!!m.xfeitos[ks[i]];
+      return '<div class="mt-row man'+(ok?' done':'')+'"><div class="mt-chk" onclick="haMetas.tickX(\''+ks[i]+'\')">'+(ok?'✓':'')+'</div><div class="mt-t">'+esc(t[0])+(t[1]?'<small>'+esc(t[1])+'</small>':'')+'</div></div>';
+    }).join('')+'</div></div>';
+  }
+  function extraLab(){
+    if(isSol()) return '';
+    var hoje=todayISO(), mes=hoje.slice(0,7), o='';
+    var im=itensMes(mes);
+    o+=cartao('Este mês','Workshop e Imersão do Lab',im.map(function(t){return [t,''];}),im.map(function(t,i){return mes+'|m'+i;}));
+    if(hoje>='2026-12-01'&&hoje<='2027-01-11') o+=cartao('Até ao workshop de 11 de janeiro','Dezembro: preparar a captação',DEZ,DEZ.map(function(t,i){return 'dez26|'+i;}));
+    return o;
+  }
   function render(){
     var box=document.getElementById('mt-root'); if(!box) return;
     var m=M(), hoje=todayISO(), mes=hoje.slice(0,7);
@@ -7023,8 +7055,13 @@ window.haMetas=(function(){
     linhas.push('<div class="mt-row'+(atrasados===0?' done':'')+'"><div class="mt-chk">'+(atrasados===0?'✓':'')+'</div><div class="mt-t">Dar seguimento ao que está agendado<small>Leads com contacto marcado para hoje ou em atraso (altere a data ao tratar de cada um)</small></div><div class="mt-n">'+(atrasados===0?'Tudo em dia':atrasados+' por tratar')+'</div></div>');
     auto('Contactar quem está em Recuperar','Passos da sequência com data de hoje',rH,rD+rH);
     m.habitos.forEach(function(h,i){
+      if(isSol()&&LABH.indexOf(h)>=0) return;
       var ok=feitos.indexOf(i)>=0;
       linhas.push('<div class="mt-row man'+(ok?' done':'')+'"><div class="mt-chk" onclick="haMetas.tick('+i+')">'+(ok?'✓':'')+'</div><div class="mt-t">'+esc(h)+'<small>Hábito diário</small></div><button class="mt-x" title="Remover" onclick="haMetas.rem('+i+')">×</button></div>');
+    });
+    semanaLab(hoje).forEach(function(t){
+      var ok=!!(m.xfeitos||{})[t.k];
+      linhas.push('<div class="mt-row man'+(ok?' done':'')+'"><div class="mt-chk" onclick="haMetas.tickX(\''+t.k+'\')">'+(ok?'✓':'')+'</div><div class="mt-t">'+esc(t.t)+'<small>'+esc(t.s)+'</small></div></div>');
     });
 
     box.innerHTML=
@@ -7043,13 +7080,14 @@ window.haMetas=(function(){
       '</div><div class="mt-sub" style="margin-top:10px">Ajuste as percentagens ao que realmente acontece consigo. Quanto mais exatas, mais certo fica o objetivo diário.</div></div>'+
     '</div>'+
     '<div class="mt-card"><h3>O que fazer hoje ('+fmtDate(hoje)+')</h3><div class="mt-todo">'+linhas.join('')+'</div>'+
-      '<div class="mt-add"><input id="mt-novo" placeholder="Novo hábito diário (ex.: gravar um vídeo)" onkeydown="if(event.key===\'Enter\')haMetas.add()"><button class="btn bp bsm" onclick="haMetas.add()">Adicionar</button></div></div>';
+      '<div class="mt-add"><input id="mt-novo" placeholder="Novo hábito diário (ex.: gravar um vídeo)" onkeydown="if(event.key===\'Enter\')haMetas.add()"><button class="btn bp bsm" onclick="haMetas.add()">Adicionar</button></div></div>'+extraLab();
   }
   function gravar(){save();render();}
   return {
     render:render,
     ir:function(){var el=document.querySelector('.ni[onclick*="\'metas\'"]');nav('metas',el);},
     set:function(k,v){var m=M();m[k]=Math.max(0,parseFloat(v)||0);gravar();},
+    tickX:function(k){var m=M();m.xfeitos=m.xfeitos||{};if(m.xfeitos[k])delete m.xfeitos[k];else m.xfeitos[k]=1;gravar();},
     tick:function(i){var m=M(),h=todayISO();var a=m.feitos[h]=m.feitos[h]||[];var p=a.indexOf(i);if(p>=0)a.splice(p,1);else a.push(i);gravar();},
     add:function(){var e=document.getElementById('mt-novo'),v=(e.value||'').trim();if(!v)return;M().habitos.push(v);gravar();},
     rem:function(i){var m=M();m.habitos.splice(i,1);m.feitos={};gravar();}
