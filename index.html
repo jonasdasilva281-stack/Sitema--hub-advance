@@ -10723,5 +10723,42 @@ window.haMktX=(function(){
 })();
 </script>
 
+
+<!-- ══ BLOCO: leads das iscas (página plano-de-dezembro) entram sozinhas no Pipeline ══
+     Lê a tabela leads_entrada da mesma base Supabase, cria o lead (Lead Novo, área Mentorias)
+     e marca-o como importado. Não apaga nada e ignora telefones que já existem. -->
+<script>
+(function(){
+  var TAB='leads_entrada', ocupado=false;
+  function hdr(extra){ var h={'apikey':CONFIG.SUPABASE_KEY,'Authorization':'Bearer '+CONFIG.SUPABASE_KEY}; for(var k in (extra||{})) h[k]=extra[k]; return h; }
+  async function importar(){
+    if(ocupado||typeof DB==='undefined'||typeof _loadOK==='undefined'||!_loadOK) return;
+    if(typeof CONFIG==='undefined'||!CONFIG.SUPABASE_URL) return;
+    ocupado=true;
+    try{
+      var r=await fetch(CONFIG.SUPABASE_URL+'/rest/v1/'+TAB+'?importado=eq.false&select=*&order=id.asc&limit=100',{headers:hdr(),cache:'no-store'});
+      if(!r.ok) return;
+      var rows=await r.json(); if(!Array.isArray(rows)||!rows.length) return;
+      DB.leads=DB.leads||[]; var novos=0, ids=[];
+      rows.forEach(function(x){
+        ids.push(x.id);
+        var tel=normalizeTel(x.telefone||'');
+        var dup=DB.leads.find(function(l){ return tel && normalizeTel(l.contacto||l.tel||'')===tel; });
+        if(dup){ dup.interacoes=dup.interacoes||[]; dup.interacoes.push({id:Date.now()+novos,tipo:'Isca',nota:'Voltou a preencher a isca '+(x.origem||''),data:new Date().toISOString()}); return; }
+        DB.leads.push({id:uid(),nome:(x.nome||'Sem nome'),contacto:(x.telefone||''),insta:'',origem:'Instagram',produto:'',etapa:'novo',
+          proxData:'',proxTipo:'',motivo:'',area:(x.area||'mentorias'),
+          notas:'Isca: '+(x.origem||'—')+(x.email?' · Email: '+x.email:'')+' · Entrou a '+String(x.created_at||'').slice(0,10),
+          createdAt:x.created_at||new Date().toISOString(),interacoes:[]});
+        novos++;
+      });
+      save();
+      await fetch(CONFIG.SUPABASE_URL+'/rest/v1/'+TAB+'?id=in.('+ids.join(',')+')',{method:'PATCH',headers:hdr({'Content-Type':'application/json','Prefer':'return=minimal'}),body:JSON.stringify({importado:true})});
+      if(novos){ try{ renderAll(); }catch(e){} try{ toast('✓ '+novos+(novos>1?' leads novas':' lead nova')+' da isca no Pipeline'); }catch(e){} }
+    }catch(e){ console.warn('Import leads_entrada falhou',e); }
+    finally{ ocupado=false; }
+  }
+  var t=setInterval(function(){ if(typeof _loadOK!=='undefined'&&_loadOK){ clearInterval(t); importar(); setInterval(importar,300000); } },2000);
+})();
+</script>
 </body>
 </html>
