@@ -9384,7 +9384,7 @@ window.haEntCrm=(function(){
     }).sort(function(a,b){ return a.nome.localeCompare(b.nome); });
   }
   function linhas(){
-    vista=lista();
+    vista=lista(); window._haVista=vista;
     return vista.length?vista.map(function(a,i){
       var pg=progresso(a), tel=digits(a.m&&(a.m.tel||a.m.contacto||a.m.whatsapp)), ig=String((a.m&&(a.m.insta||a.m.instagram))||'').replace(/^@/,'').trim();
       var det='';
@@ -9395,7 +9395,7 @@ window.haEntCrm=(function(){
         var pend=a.m?(a.m.tarefas||[]).filter(function(t){return !t.done;}).length:0;
         if(a.m&&a.m.notas) det+='<h4>Notas</h4><div style="font-size:12.5px">'+esc(a.m.notas)+'</div>';
         det+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">'+(a.m?'<button class="btn bp bsm" onclick="event.stopPropagation();haProg.abrir('+a.m.id+')">Acompanhamento'+(pend?' ('+pend+' tarefas)':'')+'</button>':'')+
-          (tel?'<a class="btn bs bsm" target="_blank" href="https://wa.me/'+tel+'" onclick="event.stopPropagation()">WhatsApp</a>':'')+
+          '<button class="btn bs bsm" onclick="event.stopPropagation();haDossie.abrir('+i+')">Dossiê'+(window.haDossie?haDossie.tag(a):'')+'</button>'+(tel?'<a class="btn bs bsm" target="_blank" href="https://wa.me/'+tel+'" onclick="event.stopPropagation()">WhatsApp</a>':'')+
           (ig?'<a class="btn bs bsm" target="_blank" href="https://instagram.com/'+esc(ig)+'" onclick="event.stopPropagation()">Instagram</a>':'')+'</div></div>';
       }
       return '<div class="en-r" onclick="haEntCrm.abrir('+i+')"><div class="en-p"><div class="en-av" style="background:'+cor(a.nome)+'">'+esc(ini(a.nome))+'</div><div style="min-width:0"><b>'+esc(a.nome)+'</b><small>'+(tel?'+'+tel:'sem telemóvel')+'</small></div></div>'+
@@ -9422,7 +9422,7 @@ window.haEntCrm=(function(){
     filtro='fazer';
     var n=alunas().filter(function(a){return a.fazer;}).length;
     var S=(window.HA_AREA==='solutions');
-    el.innerHTML='<div class="ha-en-top"><b>'+(S?'Base de clientes ativos':'Base de alunos ativos')+'</b><span>'+n+(S?' com serviço ativo':' a fazer um programa')+'</span></div>'+crm();
+    el.innerHTML='<div class="ha-en-top"><b>'+(S?'Base de clientes ativos':'Base de alunos ativos')+'</b><span>'+n+(S?' com serviço ativo':' a fazer um programa')+'</span>'+(S?'<button class="btn bp bsm" style="margin-left:auto" onclick="haDossie.lista()">Fichas de adesão</button>':'')+'</div>'+crm();
     var q=document.getElementById('en-q'); if(q&&qv){ q.value=qv; document.getElementById('en-rows').innerHTML=linhas(); } if(q&&tinha){ q.focus(); q.setSelectionRange(qv.length,qv.length); }
   }
   // nova secção no menu, logo abaixo de Entrega
@@ -10758,6 +10758,129 @@ window.haMktX=(function(){
     finally{ ocupado=false; }
   }
   var t=setInterval(function(){ if(typeof _loadOK!=='undefined'&&_loadOK){ clearInterval(t); importar(); setInterval(importar,300000); } },2000);
+})();
+</script>
+
+<!-- ══ BLOCO: Dossiê do cliente + ficha de adesão (90D) ══
+     O cliente abre ficha.html?t=TOKEN, preenche e aceita; a ficha fica na tabela fichas_adesao (supabase-fichas.sql)
+     e entra aqui, no dossiê do cliente (Base de clientes ativos > Dossiê). Guardada em DB.fichas. -->
+<script>
+(function(){
+  var TAB='fichas_adesao', ocupado=false, atual=null, estadoTab='', abertoF=null;
+  function hdr(){ return {'apikey':CONFIG.SUPABASE_KEY,'Authorization':'Bearer '+CONFIG.SUPABASE_KEY}; }
+  function E(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function nrm(t){ return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
+  function d9(t){ var n=String(t||'').replace(/\D/g,''); return n.length>=9?n.slice(-9):''; }
+  function fichas(){ if(!DB.fichas) DB.fichas=[]; return DB.fichas; }
+  function rnd(){ var al='abcdefghijklmnopqrstuvwxyz0123456789', a=new Uint8Array(20); (window.crypto||window.msCrypto).getRandomValues(a); var s=''; for(var i=0;i<a.length;i++) s+=al[a[i]%36]; return s; }
+  function link(f){ return location.href.replace(/[?#].*$/,'').replace(/[^\/]*$/,'')+'ficha.html?t='+encodeURIComponent(f.token); }
+  function quando(iso){ if(!iso) return '—'; var d=new Date(iso); return d.toLocaleDateString('pt-PT')+' às '+d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}); }
+  function fichaDe(a){
+    var tel=d9(a.m&&(a.m.tel||a.m.contacto||a.m.whatsapp)), nome=nrm(a.nome), found=null;
+    fichas().forEach(function(f){
+      var hit=(f.key===a.k)||(f.preenchidaEm&&f.dados&&((tel&&d9(f.dados.telefone)===tel)||(nome&&nrm(f.dados.nome)===nome)));
+      if(hit&&(!found||(f.preenchidaEm&&!found.preenchidaEm))) found=f;
+    });
+    return found;
+  }
+  function estado(f){ return !f?['Por enviar','#64748B','#F1F5F9']:(f.preenchidaEm?['Preenchida e aceite','#0F7B55','#E3F6EE']:['Enviada, à espera','#B45309','#FEF3C7']); }
+  function chip(f){ var s=estado(f); return '<span style="display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600;color:'+s[1]+';background:'+s[2]+'">'+s[0]+'</span>'; }
+  function copiarTxt(t){
+    if(navigator.clipboard&&navigator.clipboard.writeText){ return navigator.clipboard.writeText(t).then(function(){return true;},function(){return false;}); }
+    var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); return Promise.resolve(ok);
+  }
+  function modal(){
+    var m=document.getElementById('modal-dossie');
+    if(!m){ m=document.createElement('div'); m.className='mo'; m.id='modal-dossie'; m.onclick=function(e){ if(e.target===m) fechar(); }; m.innerHTML='<div class="mbox" style="width:640px"><div id="dossie-body"></div></div>'; document.body.appendChild(m); }
+    return m;
+  }
+  function fechar(){ var m=document.getElementById('modal-dossie'); if(m) m.classList.remove('open'); atual=null; abertoF=null; }
+  function mostrar(html){ var m=modal(); document.getElementById('dossie-body').innerHTML=html; m.classList.add('open'); }
+  function cab(tit,sub){ return '<div class="mh"><div><div class="mt">'+E(tit)+'</div>'+(sub?'<div style="font-size:12px;color:var(--g4);margin-top:2px">'+sub+'</div>':'')+'</div><span class="mx" onclick="haDossie.fechar()">×</span></div>'; }
+  function sec(t){ return '<div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g4);margin:18px 0 8px">'+t+'</div>'; }
+  function linhaDado(k,v){ return '<div style="display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--g6);font-size:13px"><div style="width:150px;color:var(--g4);flex:none">'+k+'</div><div style="font-weight:500;word-break:break-word">'+(v?E(v):'—')+'</div></div>'; }
+  function respostas(f){
+    var d=f.dados||{};
+    return linhaDado('Cliente',d.nome)+linhaDado('Empresa',d.empresa)+linhaDado('NIF',d.nif)+linhaDado('Telefone / WhatsApp',d.telefone)+linhaDado('Email',d.email)+linhaDado('Instagram',d.instagram)+linhaDado('Site',d.site)+
+      linhaDado('Assinatura (nome completo)',d.assinatura)+linhaDado('Aceitou as condições',quando(f.preenchidaEm))+linhaDado('Uso de imagem e resultados',d.imagem?'Autoriza':'Não autoriza')+linhaDado('Comunicações',d.comunicacoes?'Aceita receber':'Não aceita')+linhaDado('Versão da ficha',d.versao);
+  }
+  function blocoFicha(f,a){
+    var h='<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:14px">Ficha de adesão · 90D</b>'+chip(f)+'</div>';
+    if(!f){
+      h+='<div style="font-size:12.5px;color:var(--g4);margin:8px 0 12px">Gere o link e envie ao cliente. Ele preenche os dados e aceita as condições no telemóvel, e a ficha fica guardada aqui.</div><button class="btn bp bsm" onclick="haDossie.gerar()">Gerar link da ficha</button>';
+    } else if(!f.preenchidaEm){
+      h+='<div style="font-size:12.5px;color:var(--g4);margin:8px 0 8px">Link enviado a '+quando(f.criadaEm)+'. Assim que o cliente aceitar, aparece aqui.</div>'+
+        '<input class="fi" readonly value="'+E(link(f))+'" onclick="this.select()" style="margin-bottom:8px">'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn bp bsm" onclick="haDossie.copiar(\''+f.id+'\')">Copiar link</button>'+
+        (a&&d9(a.m&&(a.m.tel||a.m.contacto||a.m.whatsapp))?'<button class="btn bs bsm" onclick="haDossie.whats(\''+f.id+'\')">Enviar por WhatsApp</button>':'')+
+        '<button class="btn bs bsm" onclick="haDossie.atualizar()">Atualizar</button></div>';
+    } else {
+      h+='<div style="margin:8px 0 6px">'+respostas(f)+'</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn bp bsm" onclick="haDossie.imprimir(\''+f.id+'\')">Guardar / imprimir PDF</button></div>';
+    }
+    if(estadoTab) h+='<div style="margin-top:10px;font-size:12px;color:#B45309">'+estadoTab+'</div>';
+    return h;
+  }
+  function render(){
+    var a=atual.a, f=fichaDe(a), tel=(a.m&&(a.m.tel||a.m.contacto||a.m.whatsapp))||'', ig=String((a.m&&(a.m.insta||a.m.instagram))||'').replace(/^@/,'');
+    var vs=(a.vs||[]).map(function(v){
+      var nm=(typeof prodNomeC==='function')?prodNomeC(v):(v.produto||'Produto'); var pg=(typeof vendaPago==='function')?vendaPago(v):0;
+      return linhaDado(E(nm),(v.data?fmtDate(v.data)+' · ':'')+(v.oferta?'oferta':'pago '+Math.round(pg).toLocaleString('pt-PT')+' €'));
+    }).join('')||'<div style="font-size:12.5px;color:var(--g4)">Sem compras registadas.</div>';
+    mostrar(cab('Dossiê · '+a.nome,E(tel)+(ig?(tel?' · ':'')+'@'+E(ig):''))+sec('Ficha de adesão')+blocoFicha(f,a)+sec('Compras e serviços')+vs);
+  }
+  function renderLista(){
+    var F=fichas().slice().sort(function(x,y){ return String(y.preenchidaEm||y.criadaEm).localeCompare(String(x.preenchidaEm||x.criadaEm)); });
+    var rows=F.length?F.map(function(f){
+      var nome=(f.dados&&f.dados.nome)||f.para||'Sem nome', emp=f.dados&&f.dados.empresa;
+      return '<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--g6)"><div style="flex:1;min-width:0"><b style="font-size:13px">'+E(nome)+'</b>'+(emp?'<span style="color:var(--g4);font-size:12px"> · '+E(emp)+'</span>':'')+'<div style="font-size:11.5px;color:var(--g4)">'+(f.preenchidaEm?'Aceite a '+quando(f.preenchidaEm):'Link criado a '+quando(f.criadaEm))+'</div></div>'+chip(f)+
+        (f.preenchidaEm?'<button class="btn bs bsm" onclick="haDossie.ver(\''+f.id+'\')">Ver</button>':'<button class="btn bs bsm" onclick="haDossie.copiar(\''+f.id+'\')">Copiar link</button>')+'</div>';
+    }).join(''):'<div style="font-size:12.5px;color:var(--g4);padding:10px 0">Ainda não há fichas. Crie o primeiro link acima.</div>';
+    mostrar(cab('Fichas de adesão','Cada cliente recebe o seu link e preenche sozinho')+
+      '<div style="display:flex;gap:8px;margin-bottom:4px"><input class="fi" id="ficha-novo-nome" placeholder="Para quem é o link? (nome, só para si)" style="flex:1"><button class="btn bp bsm" onclick="haDossie.novo()">Criar link</button></div>'+(estadoTab?'<div style="margin:8px 0;font-size:12px;color:#B45309">'+estadoTab+'</div>':'')+rows);
+  }
+  function achar(id){ return fichas().find(function(f){ return String(f.id)===String(id); }); }
+  async function sync(){
+    if(ocupado||typeof DB==='undefined'||typeof _loadOK==='undefined'||!_loadOK||typeof CONFIG==='undefined'||!CONFIG.SUPABASE_URL) return false;
+    ocupado=true;
+    try{
+      var r=await fetch(CONFIG.SUPABASE_URL+'/rest/v1/'+TAB+'?select=*&order=id.desc&limit=300',{headers:hdr(),cache:'no-store'});
+      if(!r.ok){ estadoTab=(r.status===404||r.status===400)?'A tabela das fichas ainda não foi criada no Supabase (correr o ficheiro supabase-fichas.sql).':'Não foi possível ler as fichas agora.'; return false; }
+      estadoTab='';
+      var rows=await r.json(), mud=0, nomes=[];
+      rows.forEach(function(x){
+        var f=fichas().find(function(y){ return y.token===x.token; });
+        if(!f){ f={id:uid(),token:x.token,key:null,para:x.nome||'',criadaEm:x.preenchida_em}; fichas().push(f); }
+        if(!f.preenchidaEm){
+          f.dados={nome:x.nome,empresa:x.empresa,nif:x.nif,telefone:x.telefone,email:x.email,instagram:x.instagram,site:x.site,assinatura:x.assinatura,comunicacoes:!!x.aceita_comunicacoes,imagem:!!x.autoriza_imagem,versao:x.versao};
+          f.preenchidaEm=x.preenchida_em; mud++; nomes.push(x.nome||'cliente');
+        }
+      });
+      if(mud){ save(); try{ renderAll(); }catch(e){} try{ toast('✓ Ficha aceite: '+nomes.join(', ')); }catch(e){} }
+      return true;
+    }catch(e){ estadoTab='Sem ligação para ler as fichas.'; return false; }
+    finally{ ocupado=false; }
+  }
+  function refresh(){ if(atual&&atual.lista) renderLista(); else if(atual&&atual.a) render(); }
+  window.haDossie={
+    abrir:function(i){ var a=(window._haVista||[])[i]; if(!a) return; atual={a:a}; render(); sync().then(function(){ if(atual&&atual.a===a) render(); }); },
+    lista:function(){ atual={lista:true}; renderLista(); sync().then(function(){ if(atual&&atual.lista) renderLista(); }); },
+    fechar:fechar,
+    tag:function(a){ var f=fichaDe(a); return f?(f.preenchidaEm?' · ficha ✓':' · ficha enviada'):''; },
+    gerar:function(){ if(!atual||!atual.a) return; var f=fichaDe(atual.a); if(!f){ fichas().push({id:uid(),token:rnd(),key:atual.a.k,para:atual.a.nome,criadaEm:new Date().toISOString()}); save(); } render(); },
+    novo:function(){ var el=document.getElementById('ficha-novo-nome'), nm=(el&&el.value||'').trim(); fichas().push({id:uid(),token:rnd(),key:null,para:nm||'Novo cliente',criadaEm:new Date().toISOString()}); save(); renderLista(); },
+    copiar:function(id){ var f=achar(id); if(!f) return; copiarTxt(link(f)).then(function(ok){ try{ toast(ok?'✓ Link da ficha copiado':'Copie o link manualmente'); }catch(e){} }); },
+    whats:function(id){ var f=achar(id); if(!f||!atual||!atual.a) return; var tel=String((atual.a.m&&(atual.a.m.tel||atual.a.m.contacto||atual.a.m.whatsapp))||'').replace(/\D/g,''); if(tel.length===9) tel='351'+tel;
+      var txt='Olá! Segue a ficha do seu acompanhamento 90D.\nÉ só preencher os seus dados e aceitar as condições:\n'+link(f); window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(txt),'_blank'); },
+    atualizar:function(){ sync().then(refresh); },
+    ver:function(id){ var f=achar(id); if(!f) return; abertoF=f; var d=f.dados||{};
+      mostrar(cab('Ficha · '+(d.nome||f.para),chip(f))+'<div style="margin-top:8px">'+respostas(f)+'</div><div style="display:flex;gap:6px;margin-top:14px"><button class="btn bp bsm" onclick="haDossie.imprimir(\''+f.id+'\')">Guardar / imprimir PDF</button><button class="btn bs bsm" onclick="haDossie.lista()">Voltar</button></div>'); },
+    imprimir:function(id){ var f=achar(id); if(!f) return; var w=window.open('','_blank'); if(!w){ try{ toast('Permita janelas pop-up para imprimir','#C0392B'); }catch(e){} return; }
+      w.document.write('<!doctype html><meta charset="utf-8"><title>Ficha de Adesão — '+E((f.dados&&f.dados.nome)||'')+'</title><style>body{font:14px/1.6 -apple-system,Segoe UI,Arial,sans-serif;color:#0f172a;max-width:720px;margin:32px auto;padding:0 20px}h1{font-size:22px;margin:0 0 4px}small{color:#64748b}.r{display:flex;gap:12px;padding:8px 0;border-top:1px solid #e2e8f0}.r div:first-child{width:200px;color:#64748b;flex:none}</style><h1>Ficha de Adesão: Acompanhamento 3 Meses</h1><small>Hub Advance Solutions · 90D · 697 € (IVA incluído)</small><div style="margin:18px 0">'+
+        respostas(f).replace(/<div style="display:flex[^>]*>/g,'<div class="r">').replace(/<div style="width:150px[^>]*>/g,'<div>').replace(/<div style="font-weight:500[^>]*>/g,'<div>')+'</div><small>O Cliente aceitou as condições da ficha (versão '+E((f.dados&&f.dados.versao)||'')+') em '+quando(f.preenchidaEm)+'.</small>');
+      w.document.close(); setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} },300); },
+    sync:sync
+  };
+  var t=setInterval(function(){ if(typeof _loadOK!=='undefined'&&_loadOK){ clearInterval(t); sync(); setInterval(sync,180000); } },2000);
 })();
 </script>
 </body>
