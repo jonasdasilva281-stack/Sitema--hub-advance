@@ -96,11 +96,21 @@ function construir(DB, tipo, hoje) {
 }
 
 
-async function carregar() {
+async function carregar(env) {
+  // se existir a chave do lembrete, lê pela função protegida; senão, pelo caminho antigo
+  if (env && env.CHAVE_LEMBRETE) {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/ler_dados_lembrete', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_chave: env.CHAVE_LEMBRETE }) });
+    if (!r.ok) throw new Error('Supabase ' + r.status);
+    let d = await r.json();
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = {}; } }
+    return d || {};
+  }
   const r = await fetch(SB_URL + '/rest/v1/hub_advance_data?id=eq.1&select=data', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
   if (!r.ok) throw new Error('Supabase ' + r.status);
   const j = await r.json();
-  return (j[0] && j[0].data) || {};
+  let d = (j[0] && j[0].data) || {};
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = {}; } }
+  return d;
 }
 
 async function enviar(env, texto) {
@@ -122,7 +132,7 @@ async function enviar(env, texto) {
 async function correr(env, tipo, forcar) {
   const h = horaLisboa();
   if (!forcar && !((tipo === 'manha' && h === 8) || (tipo === 'noite' && h === 20))) return 'fora de hora';
-  const texto = construir(await carregar(), tipo, hojeLisboa());
+  const texto = construir(await carregar(env), tipo, hojeLisboa());
   const f = await enviar(env, texto);
   return f.length ? 'erro: ' + f.join(', ') : 'enviado';
 }
@@ -137,7 +147,7 @@ export default {
     const u = new URL(req.url);
     if (!env.CHAVE_TESTE || u.searchParams.get('chave') !== env.CHAVE_TESTE) return new Response('lembrete-hub', { status: 200 });
     const tipo = u.searchParams.get('tipo') === 'noite' ? 'noite' : 'manha';
-    if (u.searchParams.get('ver')) return new Response(construir(await carregar(), tipo, hojeLisboa()), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (u.searchParams.get('ver')) return new Response(construir(await carregar(env), tipo, hojeLisboa()), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     return new Response(await correr(env, tipo, true));
   },
 };

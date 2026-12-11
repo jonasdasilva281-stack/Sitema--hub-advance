@@ -80,12 +80,26 @@ function construir(DB, tipo, hoje) {
 }
 
 async function carregar() {
+  // se existir a chave do lembrete, lê pela função protegida; senão, pelo caminho antigo
+  const chave = process.env.CHAVE_LEMBRETE;
+  if (chave) {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/ler_dados_lembrete', {
+      method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_chave: chave }), cache: 'no-store',
+    });
+    if (!r.ok) throw new Error('Supabase ' + r.status);
+    let d = await r.json();
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = {}; } }
+    return d || {};
+  }
   const r = await fetch(SB_URL + '/rest/v1/hub_advance_data?id=eq.1&select=data', {
     headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, cache: 'no-store',
   });
   if (!r.ok) throw new Error('Supabase ' + r.status);
   const j = await r.json();
-  return (j[0] && j[0].data) || {};
+  let d = (j[0] && j[0].data) || {};
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = {}; } }
+  return d;
 }
 
 async function enviar(texto) {
